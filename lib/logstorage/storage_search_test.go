@@ -73,6 +73,10 @@ func TestStorageRunQuery(t *testing.T) {
 						Name:  "stream-id",
 						Value: streamIDValue,
 					})
+					fields = append(fields, Field{
+						Name:  "level",
+						Value: []string{"info", "warn", "error"}[m%3],
+					})
 					lr.mustAdd(tenantID, timestamp, fields)
 				}
 				s.MustAddRows(lr)
@@ -433,6 +437,7 @@ func TestStorageRunQuery(t *testing.T) {
 			{"_time", 1155},
 			{"instance", 1155},
 			{"job", 1155},
+			{"level", 1155},
 			{"source-file", 1155},
 			{"stream-id", 1155},
 			{"tenant.id", 1155},
@@ -472,6 +477,7 @@ func TestStorageRunQuery(t *testing.T) {
 			{"_time", 385},
 			{"instance", 385},
 			{"job", 385},
+			{"level", 385},
 			{"source-file", 385},
 			{"stream-id", 385},
 			{"tenant.id", 385},
@@ -715,6 +721,31 @@ func TestStorageRunQuery(t *testing.T) {
 			},
 		})
 	})
+	t.Run("stats-by-dict-column", func(t *testing.T) {
+		f(t, `* | stats by (level) count() rows, count() if (instance:host-1) host1`, [][]Field{
+			{
+				{"level", "info"},
+				{"rows", "495"},
+				{"host1", "165"},
+			},
+			{
+				{"level", "warn"},
+				{"rows", "330"},
+				{"host1", "110"},
+			},
+			{
+				{"level", "error"},
+				{"rows", "330"},
+				{"host1", "110"},
+			},
+		})
+		f(t, `"message 1" | stats by (level) count() rows`, [][]Field{
+			{
+				{"level", "warn"},
+				{"rows", "165"},
+			},
+		})
+	})
 	t.Run("stats-switch", func(t *testing.T) {
 		f(t, `* | stats count() as rows, count() switch(default as other, case({instance="host-1:234"}) host1, if({instance="host-2:234"}) host2)`, [][]Field{
 			{
@@ -729,7 +760,7 @@ func TestStorageRunQuery(t *testing.T) {
 		f(t, `* | sum_len(*) | query_stats | keep TimestampsRead, ValuesRead, RowsFound`, [][]Field{
 			{
 				{"TimestampsRead", "0"},
-				{"ValuesRead", "1155"},
+				{"ValuesRead", "2310"},
 				{"RowsFound", "1155"},
 			},
 		})

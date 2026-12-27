@@ -833,6 +833,19 @@ func (shard *pipeStatsProcessorShard) updateStatsSingleColumn(br *blockResult, b
 	}
 
 	switch c.valueType {
+	case valueTypeDict:
+		// Look up the group only once per every distinct value in the block.
+		var psgs [maxDictLen]*pipeStatsGroup
+		for i, v := range c.getValuesEncoded(br) {
+			dictIdx := v[0]
+			psg := psgs[dictIdx]
+			if psg == nil {
+				psg = shard.getPipeStatsGroupGeneric(c.dictValues[dictIdx])
+				psgs[dictIdx] = psg
+			}
+			shard.stateSizeBudget -= psg.updateStatsForRow(shard.bms, br, i)
+		}
+		return
 	case valueTypeUint8:
 		var psg *pipeStatsGroup
 		values := c.getValuesEncoded(br)
